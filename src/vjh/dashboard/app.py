@@ -7,6 +7,7 @@ nothing is ever sent to an employer; 'applied' is always set by the user.
 
 from __future__ import annotations
 
+import sys
 from datetime import date, datetime
 from pathlib import Path
 
@@ -54,7 +55,8 @@ if migrate.current_revision(cfg.db_path) != migrate.head_revision():
     try:
         migrate.upgrade(cfg.db_path)          # first start (or after an update): create / upgrade the database
     except Exception as exc:  # noqa: BLE001
-        st.error(f"The database could not be prepared: {exc}. In PowerShell run: `vjh init`, then reload.")
+        shell = "a terminal" if sys.platform.startswith("linux") else "PowerShell"
+        st.error(f"The database could not be prepared: {exc}. In {shell} run: `vjh init`, then reload.")
         st.stop()
 engine = _engine(str(cfg.db_path))
 
@@ -178,7 +180,8 @@ def page_overview() -> None:
         df = data.jobs_frame(s)
     top = df[df["score"].notna() & ~df["application"].isin(["archived", "rejected"])].head(8)
     _job_table(top, key="ov_top")
-    st.caption("Daily routine (PowerShell): `vjh run-daily` collects, filters and evaluates new jobs.")
+    st.caption(f"Daily routine ({'terminal' if sys.platform.startswith('linux') else 'PowerShell'}): "
+               "`vjh run-daily` collects, filters and evaluates new jobs.")
 
 
 def _job_table(df: pd.DataFrame, key: str) -> None:

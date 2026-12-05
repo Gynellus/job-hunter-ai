@@ -533,7 +533,7 @@ def _step_finish(cfg: AppConfig) -> None:
 
 def page_settings(cfg: AppConfig) -> None:
     st.header(":material/settings: Settings", anchor=False)
-    st.caption("Changes are saved to config\\settings.yaml (and .env for email) and apply from the next run.")
+    st.caption(f"Changes are saved to {Path('config', 'settings.yaml')} (and .env for email) and apply from the next run.")
     t = st.tabs(["Profile and CV", "Search", "Email", "Schedule", "AI and documents", "Dashboard"])
     with t[0]:
         _settings_profile(cfg)

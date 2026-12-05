@@ -70,7 +70,8 @@ def backend_ready(cfg: AppConfig) -> tuple[bool, str]:
         return False, str(exc)
     if status.get("loggedIn"):
         return True, f"Claude Code logged in ({status.get('authMethod', 'subscription')})"
-    return False, "Claude Code is not logged in. Run once in PowerShell: claude auth login"
+    shell = "a terminal" if sys.platform.startswith("linux") else "PowerShell"
+    return False, f"Claude Code is not logged in. Run once in {shell}: claude auth login"
 
 
 def cmd_evaluate(cfg: AppConfig, limit: int | None, job_ids: list[int] | None, dry_run: bool,
