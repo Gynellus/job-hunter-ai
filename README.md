@@ -38,9 +38,9 @@ More detail: [docs/SPECIFICATION.md](docs/SPECIFICATION.md) (requirements) · [d
 
 ## 1. What you need
 
-- **Windows 10 or 11** with **Python 3.12 or newer** and **Git**.
-  - On macOS or Linux everything works except the daily scheduler and the PDF conversion. Ask Claude Code to adapt them (cron instead of Task Scheduler, LibreOffice instead of Word).
-- **Microsoft Word**, to turn the documents into PDFs. Without it you still get Word files.
+- **Windows 10 or 11** or **Linux** (Ubuntu 24.04, Debian 13, Fedora and similar), with **Python 3.12 or newer** and **Git**.
+  - On macOS the daily scheduler and the desktop icon are not supported yet. Ask Claude Code to adapt them.
+- For PDFs: **Microsoft Word** on Windows, **LibreOffice Writer** and the **Carlito** font on Linux (see [On Linux](#on-linux-run-setupsh)). Without them you still get Word files.
 - **A Claude subscription** (Pro or Max) with [Claude Code](https://claude.com/claude-code) installed. Alternatively, an Anthropic API key, which is billed per use.
 - Optional: a Gmail (or other) account for the morning email.
 
@@ -66,6 +66,33 @@ More detail: [docs/SPECIFICATION.md](docs/SPECIFICATION.md) (requirements) · [d
    6. **Finish:** the first search starts in its own window, and the Desktop icon is created.
 
 Everything can be changed later on the dashboard's **Settings** page. No files to edit.
+
+### On Linux: run `setup.sh`
+
+The same installer and wizard as `Setup.bat`, for Linux. In a terminal, in the Job Hunter folder:
+
+```bash
+bash setup.sh
+```
+
+It checks Python (3.12 or newer), installs Job Hunter in `.venv`, offers to install Claude Code, checks LibreOffice and the Carlito font, adds a **Job Hunter AI** icon to the applications menu (and to the Desktop, if yours has one) and opens the wizard. It never uses `sudo` itself: if a system package is missing it prints the command, for example on Ubuntu/Debian:
+
+```bash
+sudo apt install python3-venv libreoffice-writer fonts-crosextra-carlito
+```
+
+(Fedora: `sudo dnf install libreoffice-writer google-carlito-fonts`; Arch: `sudo pacman -S libreoffice-fresh ttf-carlito`.)
+
+Differences from Windows, all automatic:
+
+- **Database:** `~/.local/share/job-hunter/vjh.db` (or `$XDG_DATA_HOME/job-hunter/`) instead of `%LOCALAPPDATA%`. The same `config/settings.yaml` works on both.
+- **PDFs:** LibreOffice instead of Word. Carlito has the same measurements as Calibri, so pages break as in Word; the layout is very close to Word's, not identical, so look at your first CV and letter.
+- **Daily run:** a systemd user timer instead of the Windows Task Scheduler (section 9).
+- **Sign in to Claude:** the wizard shows the command `claude auth login` to run in a terminal.
+- **Runs started from the dashboard** run in the background (log in `data/logs/`), so closing the dashboard does not stop them.
+
+Not recommended: WSL (Windows Subsystem for Linux). Its timer does not run while WSL is shut down; on a Windows PC use the Windows version.
+On a server without a desktop, open the dashboard through an SSH tunnel (`ssh -L 8501:127.0.0.1:8501 <server>`); never make it listen on other addresses, it shows personal data.
 
 ### With Claude Code (adds job sources for your area)
 
@@ -387,7 +414,7 @@ It opens at http://127.0.0.1:8501 and works **only on this computer** (usage sta
 
 Settings are saved into `config\settings.yaml` with its explanations kept, and checked before saving. Email goes into `.env`; a saved password is never shown again.
 
-**Desktop icon (Windows):** `vjh shortcut` puts a **Job Hunter AI** icon on your Desktop. Double-click it to open the dashboard (it runs in a minimised window; close that window to stop it). Remove it with `vjh shortcut --remove`.
+**Desktop icon (Windows):** `vjh shortcut` puts a **Job Hunter AI** icon on your Desktop. Double-click it to open the dashboard (it runs in a minimised window; close that window to stop it). Remove it with `vjh shortcut --remove`. On Linux the same command adds the icon to the applications menu (and the Desktop, if there is one); the dashboard runs in a terminal window, close it to stop the dashboard.
 
 **Look and layout:** the colours, corners and fonts are set in `.streamlit/config.toml` (a calm green theme, no external fonts, so the dashboard stays fully local). The **Overview** opens with **Next steps**: overdue dates, documents waiting for approval or with a failed check, recommended jobs to rate, how far you are from the weekly goal, and failing sources, each with an **Open** button.
 
@@ -447,6 +474,7 @@ vjh schedule install
 - Runs as you, only while you are logged in, without administrator rights.
 - Missed runs start when the PC is on again.
 - No window opens. The log is in `data\logs\`.
+- **On Linux** it is a systemd user timer (`~/.config/systemd/user/job-hunter-daily.timer`) with the same rules: only while you are logged in, missed runs catch up, never two at once, stopped after 2 hours. Also check it with `systemctl --user list-timers`. Systems without systemd: run `vjh run-daily` from your own scheduler.
 
 ```powershell
 vjh schedule status
@@ -505,7 +533,9 @@ vjh notify test
 | Evaluation stops with a usage limit | Your Claude plan's limit was reached; the rest waits for the next run. Lower `subscription_daily_max_jobs` if it happens often. |
 | Email: `almost ready…` or `Username and Password not accepted` | Put a Gmail **app password**, without spaces, after `SMTP_PASSWORD=` in `.env`, and save the file. |
 | A source is *failing* or *stale* | `vjh sources list` shows the error; re-check with `vjh sources check`. Websites change. |
-| No PDF was created | Microsoft Word must be installed and not blocked by a dialog. The `.docx` is always there. |
+| No PDF was created | Microsoft Word must be installed and not blocked by a dialog. The `.docx` is always there. On Linux: LibreOffice Writer must be installed (the run's notes say what failed). |
+| Linux: PDF pages differ from Word | Install the Carlito font (`fonts-crosextra-carlito`), which has the same measurements as Calibri. |
+| Linux: the daily run cannot find Claude | Reinstall the timer after installing Claude Code: `vjh schedule install` (it records where `claude` is). |
 | The daily task did not run | `vjh schedule status`; read the newest `data\logs\daily-*.log`. It only runs while you are logged in. |
 | `database is locked` | Close the dashboard and try again. |
 

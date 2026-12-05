@@ -29,6 +29,9 @@ def find_project_root(start: Path | None = None) -> Path:
 
 
 def _expand(path: str, root: Path) -> Path:
+    if os.name != "nt":  # %LOCALAPPDATA% etc. mean nothing outside Windows: see vjh.linux.paths
+        from .linux.paths import expand_windows_vars
+        path = expand_windows_vars(path, os.environ, os.path.expanduser("~"))
     p = Path(os.path.expandvars(os.path.expanduser(path)))
     return p if p.is_absolute() else (root / p)
 

@@ -108,7 +108,8 @@ def collect(src: SourceConfig, ctx: CollectContext) -> list[CollectedJob]:
     folder.mkdir(parents=True, exist_ok=True)
     done = folder / "processed"
     out: list[CollectedJob] = []
-    for path in sorted(folder.glob("*.eml")):
+    # not glob("*.eml"): on Linux that is case-sensitive and would skip ".EML" files
+    for path in sorted(p for p in folder.iterdir() if p.is_file() and p.suffix.lower() == ".eml"):
         jobs = parse_alert(path.read_bytes(), fallback_source=src.name, now=ctx.now)
         ctx.log.info("%s: %s -> %d job links", src.name, path.name, len(jobs))
         out.extend(jobs)

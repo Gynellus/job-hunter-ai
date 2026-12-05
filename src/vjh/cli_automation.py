@@ -8,6 +8,10 @@ from datetime import datetime
 from sqlalchemy.orm import Session
 
 from .automation import schedule
+from .linux import on_linux
+
+if on_linux():  # systemd user timer instead of the Windows Task Scheduler
+    from .linux import schedule  # noqa: F811
 from .automation.daily import run_daily
 from .automation.notify import NotifyError, build_message, mail_config, send
 from .automation.report import build_daily_report, save_report
@@ -20,7 +24,8 @@ def add_parsers(sub) -> None:
     rd = sub.add_parser("run-daily", help="Collect, filter, evaluate, documents, report, email (the daily task)")
     rd.add_argument("--log", action="store_true", help="Also write all output to data/logs/daily-*.log")
 
-    sc = sub.add_parser("schedule", help="Windows Task Scheduler: run the daily routine automatically")
+    sc = sub.add_parser("schedule", help=("systemd timer" if on_linux() else "Windows Task Scheduler")
+                        + ": run the daily routine automatically")
     ss = sc.add_subparsers(dest="schedule_cmd", required=True)
     ins = ss.add_parser("install", help="Register (or update) the daily task")
     ins.add_argument("--time", help="HH:MM, default from settings (automation.daily_time)")
@@ -115,7 +120,8 @@ def cmd_schedule(cfg: AppConfig, args) -> int:
             return 0
         if args.schedule_cmd == "run-now":
             schedule.run_now(name)
-            _ok("started. It runs in the background; follow it in data\\logs\\daily-*.log or the dashboard.")
+            log = "data/logs/daily-*.log" if on_linux() else "data\\logs\\daily-*.log"
+            _ok(f"started. It runs in the background; follow it in {log} or the dashboard.")
             return 0
         st = schedule.status(name)
         if st is None:
@@ -130,7 +136,7 @@ def cmd_schedule(cfg: AppConfig, args) -> int:
                 value = schedule.describe_result(st[k]) if k == "last_result" else st[k]
                 print(f"         {label + ':':<22}{value}")
         return 0
-    except schedule.ScheduleError as exc:
+    except (schedule.ScheduleError, OSError) as exc:   # OSError: the system has no schtasks
         _fail(str(exc))
         return 1
 

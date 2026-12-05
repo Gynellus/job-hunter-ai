@@ -644,7 +644,12 @@ def _open_file(path: Path) -> None:
     """The dashboard runs on this PC, so a file can open straight in Word / the PDF viewer / Explorer."""
     import os
     try:
-        os.startfile(str(path))  # type: ignore[attr-defined]  # Windows only
+        from vjh.linux import on_linux
+        if on_linux():
+            from vjh.linux.processes import open_path
+            open_path(path)
+        else:
+            os.startfile(str(path))  # type: ignore[attr-defined]  # Windows only
     except (AttributeError, OSError) as exc:
         st.error(f"Could not open {path.name}: {exc}. Use the download button instead.")
 
@@ -854,7 +859,7 @@ def page_sources() -> None:
         df = data.sources_frame(s, datetime.now())
     st.dataframe(df, hide_index=True)
     st.caption("Re-check robots.txt and feeds with `vjh sources check`. Sources that are not automatic are "
-               "covered by job-alert emails (save them as .eml in data\\imports\\alerts) or manual import.")
+               f"covered by job-alert emails (save them as .eml in {Path('data', 'imports', 'alerts')}) or manual import.")
 
 
 def page_logs() -> None:

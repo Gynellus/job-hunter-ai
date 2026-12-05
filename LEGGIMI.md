@@ -12,7 +12,7 @@
 
 ## Cosa ti serve
 
-- Un PC **Windows** con **Microsoft Word**, per i PDF.
+- Un PC **Windows** con **Microsoft Word**, per i PDF, oppure **Linux** con LibreOffice (vedi "Su Linux").
 - **Python** 3.12 o più recente (https://www.python.org) e **Git** (https://git-scm.com).
 - Un abbonamento **Claude** (Pro o Max) e **Claude Code** (https://claude.com/claude-code).
 
@@ -34,6 +34,10 @@
    6. **Fine:** parte la prima ricerca.
 
 Puoi cambiare tutto in seguito nella pagina **Settings** del pannello, senza modificare file.
+
+### Su Linux
+
+Al posto di `Setup.bat`, apri un terminale nella cartella e scrivi `bash setup.sh`. Fa gli stessi passi e apre la stessa procedura guidata. Per i PDF servono LibreOffice e il font Carlito, per esempio su Ubuntu e Debian: `sudo apt install libreoffice-writer fonts-crosextra-carlito`. L'esecuzione automatica usa un timer di systemd, e il database sta in `~/.local/share/job-hunter/`. Su WSL è sconsigliato: su un PC Windows usa la versione Windows.
 
 Vuoi più siti di lavoro (pagine carriera di aziende, università)? Apri la cartella in **Claude Code** e scrivi: *"trova altri siti di lavoro per la mia zona"*.
 

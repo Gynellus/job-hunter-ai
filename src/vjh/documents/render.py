@@ -313,6 +313,10 @@ def docx_text(path: Path) -> str:
 
 def to_pdf(docx_path: Path) -> tuple[Path | None, str | None]:
     """Convert with Microsoft Word (docx2pdf). Returns (pdf_path, error)."""
+    from vjh.linux import on_linux
+    if on_linux():  # no Word on Linux: LibreOffice instead
+        from vjh.linux.pdf import to_pdf as libreoffice_to_pdf
+        return libreoffice_to_pdf(docx_path)
     pdf = docx_path.with_suffix(".pdf")
     import os
     os.environ.setdefault("TQDM_DISABLE", "1")     # no progress bars on the console

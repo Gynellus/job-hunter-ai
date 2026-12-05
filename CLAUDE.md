@@ -17,7 +17,7 @@ The manual steps below remain the fallback and the reference for what the wizard
 
 The user may not be a developer: explain every step and give exact commands to copy.
 
-1. **Environment.** Check Python 3.12+ and Git. Create `.venv` and install (README section 2). On Windows, Microsoft Word is needed for PDFs; on macOS or Linux, say that the scheduler (Task Scheduler) and PDF conversion (docx2pdf/Word) need adapting, and offer to do it.
+1. **Environment.** Check Python 3.12+ and Git. Create `.venv` and install (README section 2). On Windows, Microsoft Word is needed for PDFs. On Linux, `setup.sh` is the counterpart of `Setup.bat`; PDFs need LibreOffice Writer and the Carlito font, the daily task is a systemd user timer (code in `src/vjh/linux/`; README "On Linux"). On macOS, say that the scheduler and the desktop icon need adapting, and offer to do it.
 2. **Profile from the CV.** Ask the user to put their CV (PDF or Word) and, if they want, a photo into `cv/`. These are read-only sources: never modify, move or overwrite them. Build `personal/master_profile.yaml` in the format of `examples/master_profile.example.yaml`:
    - every fact as an evidence item with source `cv`, status `source_only`;
    - **never invent** experience, dates, skills, levels or certificates;
@@ -30,7 +30,7 @@ The user may not be a developer: explain every step and give exact commands to c
 6. **Sources.** Research job boards, employers' career pages and institutes for the user's field and region. Put them in `config/sources.yaml` with `automatic_supported: false`, run `vjh sources check`, and only enable automatic collection where robots.txt allows it and usable job data exists (JobPosting data, a feed, Personio/SmartRecruiters, PDF notices). Everything else: email alerts or manual import. **JobSpy** (LinkedIn/Indeed/Glassdoor) is **on by default** (`collection.allow_jobspy: true`). Tell the user plainly that it scrapes against those sites' terms of use and may get their connection temporarily blocked, and ask whether to keep it on; record the answer below. If kept, set the JobSpy entries' `location` (and `country_indeed`) in `config/sources.yaml` to the user's area.
 7. **AI access.** Default: the user's own Claude subscription through Claude Code (`claude auth login`, `claude auth status`). Alternative: `llm.backend: api` with their own key in `.env`.
 8. **First run.** `vjh init`, `vjh status`, `vjh collect`, `vjh filter`, then `vjh evaluate --limit 5` and review the results together before evaluating more.
-9. **Optional:** email (`.env`, Gmail app password; the user types the password themselves) and the daily task (`vjh schedule install`; ask first: it changes the user's Windows configuration).
+9. **Optional:** email (`.env`, Gmail app password; the user types the password themselves) and the daily task (`vjh schedule install`; ask first: it changes the user's Windows configuration, or adds a systemd user timer on Linux).
 10. Record the user's decisions in the "User decisions" section below.
 
 ## Rules that always apply
@@ -45,10 +45,11 @@ The user may not be a developer: explain every step and give exact commands to c
 - Ask before persistent or outward-facing changes (scheduled tasks, sending email). JobSpy is on by default: make sure the user knows (setup step 6).
 - Never enter passwords or API keys for the user: they put them in `.env` themselves.
 - Run `pytest` after each code change and fix failures before reporting done; keep `ruff check src tests` clean.
+- Windows and Linux both stay supported: platform-specific code for Linux lives in `src/vjh/linux/` and is chosen with `vjh.linux.on_linux()`; never change the Windows branch to fix Linux. The CI runs the tests on both.
 
 ## Where commands must run
 
-Claude Code's own sandboxed shell may silently redirect writes to `%LOCALAPPDATA%` (where the database lives) into a private copy. Run every `vjh` command that changes the database (init, collect, filter, evaluate, docs, track, feedback, run-daily) in the user's real terminal (Terminal panel / `run_in_terminal`), not in the sandbox. Tests use temporary databases and can run anywhere.
+Claude Code's own sandboxed shell may silently redirect writes to `%LOCALAPPDATA%` (where the database lives) into a private copy; on Linux the sandbox refuses writes outside the project folder, and the database is in `~/.local/share/job-hunter/`. Run every `vjh` command that changes the database (init, collect, filter, evaluate, docs, track, feedback, run-daily) in the user's real terminal (Terminal panel / `run_in_terminal`), not in the sandbox. Tests use temporary databases and can run anywhere.
 
 ## User decisions
 

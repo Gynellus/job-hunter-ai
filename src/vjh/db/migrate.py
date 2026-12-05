@@ -30,7 +30,8 @@ def make_engine(db_path: Path) -> Engine:
 def _alembic_config(db_path: Path) -> Config:
     cfg = Config()
     cfg.set_main_option("script_location", str(MIGRATIONS_DIR))
-    cfg.set_main_option("sqlalchemy.url", f"sqlite:///{db_path.as_posix()}")
+    # set_main_option goes through ConfigParser interpolation: a '%' in the path must be doubled
+    cfg.set_main_option("sqlalchemy.url", f"sqlite:///{db_path.as_posix()}".replace("%", "%%"))
     return cfg
 
 

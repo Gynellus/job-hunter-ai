@@ -21,6 +21,10 @@ import yaml
 
 from vjh.automation import schedule
 from vjh.config import AppConfig, load_profile, load_yaml
+from vjh.linux import on_linux
+
+if on_linux():  # systemd user timer instead of the Windows Task Scheduler
+    from vjh.linux import schedule  # noqa: F811
 from vjh.models.settings import Settings
 from vjh.setup import cv_import, files
 from vjh.setup.search_setup import SearchAnswers, apply_search, draft_search
@@ -80,8 +84,16 @@ def claude_status(cfg: AppConfig) -> tuple[bool, str]:
 
 def _new_console(args: list[str], cwd: Path) -> None:
     """Start a program in its own window (Windows), so the user can watch and close it."""
+    if on_linux():  # no console windows: detached, so stopping the dashboard does not stop the run
+        from vjh.linux.processes import start_detached
+        return start_detached(args, cwd)
     flags = subprocess.CREATE_NEW_CONSOLE if os.name == "nt" else 0
     subprocess.Popen(args, cwd=str(cwd), creationflags=flags)  # noqa: S603 - fixed arguments
+
+
+def _started() -> str:
+    return ("Started in the background (progress in data/logs/daily-*.log)." if on_linux()
+            else "Started in a separate window.")
 
 
 def _claude_login_box(cfg: AppConfig) -> bool:
@@ -97,11 +109,15 @@ def _claude_login_box(cfg: AppConfig) -> bool:
     if c[0].button("Sign in to Claude", icon=":material/login:", type="primary"):
         from vjh.llm.claude_code import find_cli
         exe = find_cli(cfg.settings.llm)
-        if exe:
+        if exe and on_linux():
+            # the sign-in may ask questions in its terminal: run it where the user can see it
+            st.info("Open a terminal, run this command and follow it. Then come back and click *Check again*.")
+            st.code(f'"{exe}" auth login', language="bash")
+        elif exe:
             _new_console([exe, "auth", "login"], cfg.root)
             st.info("A sign-in window has opened. Finish the sign-in there, then click *Check again*.")
         else:
-            st.error("Claude Code is not installed. Run Setup.bat again, or install it from "
+            st.error(f"Claude Code is not installed. Run {'setup.sh' if on_linux() else 'Setup.bat'} again, or install it from "
                      "https://claude.com/claude-code, then reopen this page.")
     c[1].button("Check again", icon=":material/refresh:")
     return False
@@ -426,6 +442,7 @@ def schedule_form(cfg: AppConfig, key: str) -> None:
         st.caption("Your computer must be on (it may be asleep: a missed run starts when it wakes up). "
                    "Each run uses your Claude plan for the new jobs only.")
         go = st.form_submit_button("Save schedule", type="primary", icon=":material/schedule:")
+    kind = getattr(schedule, "LABEL", "Windows task")
     if go:
         hhmm = f"{when.hour:02d}:{when.minute:02d}"
         days = schedule.FREQUENCIES.get(freq, list(a.run_days))
@@ -438,12 +455,12 @@ def schedule_form(cfg: AppConfig, key: str) -> None:
                 st.success("Automatic runs are off. Start a run yourself from the Settings page.")
             else:
                 schedule.install(a.task_name, hhmm, cfg.root, cfg.data_dir, days=days)
-                st.success(f"Scheduled at {hhmm} {schedule.describe_days(days)} (Windows task '{a.task_name}').")
+                st.success(f"Scheduled at {hhmm} {schedule.describe_days(days)} ({kind} '{a.task_name}').")
         except (schedule.ScheduleError, OSError) as exc:
-            st.error(f"Windows did not accept the task: {exc}")
-    info = schedule.status(a.task_name) if os.name == "nt" else None
+            st.error(f"{'systemd' if on_linux() else 'Windows'} did not accept the task: {exc}")
+    info = schedule.status(a.task_name) if os.name == "nt" or on_linux() else None
     if info:
-        st.caption(f"Windows task: {info.get('status', '?')} · next run {info.get('next_run', '?')}")
+        st.caption(f"{kind}: {info.get('status', '?')} · next run {info.get('next_run', '?')}")
 
 
 def _step_email(cfg: AppConfig) -> None:
@@ -502,7 +519,7 @@ def _step_finish(cfg: AppConfig) -> None:
                     f"(at most {cfg.settings.llm.subscription_daily_max_jobs} today). Takes 10-30 minutes.")
         if st.button("Start the first search now", icon=":material/play_arrow:", type="primary"):
             _new_console([sys.executable, "-m", "vjh.cli", "run-daily", "--log"], cfg.root)
-            st.success("Started in a separate window. Results appear on the Jobs page as they come in.")
+            st.success(f"{_started()} Results appear on the Jobs page as they come in.")
     st.markdown("**Optional, any time:** ask Claude Code to *find more job sources for my area* "
                 "(company career pages, university job boards): it researches and checks them with you.")
     c = st.columns([1, 2, 3])
@@ -528,7 +545,7 @@ def page_settings(cfg: AppConfig) -> None:
         schedule_form(cfg, "settings")
         if st.button("Run now", icon=":material/play_arrow:"):
             _new_console([sys.executable, "-m", "vjh.cli", "run-daily", "--log"], cfg.root)
-            st.success("Started in a separate window.")
+            st.success(_started())
     with t[4]:
         _settings_ai(cfg)
     with t[5]:
@@ -620,7 +637,11 @@ def _write_profile(cfg: AppConfig, prof: dict) -> None:
 
 def _open(path: Path) -> None:
     try:
-        os.startfile(str(path))  # type: ignore[attr-defined]  # Windows
+        if on_linux():
+            from vjh.linux.processes import open_path
+            open_path(path)
+        else:
+            os.startfile(str(path))  # type: ignore[attr-defined]  # Windows
     except (AttributeError, OSError) as exc:
         st.error(f"Could not open {path}: {exc}")
 

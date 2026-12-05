@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from datetime import date, datetime
 
 from sqlalchemy import select
@@ -74,8 +75,12 @@ def cmd_shortcut(cfg: AppConfig, remove: bool) -> int:
         else:
             path = shortcut.install(cfg.root, cfg.data_dir, cfg.settings.dashboard.title)
             _ok(f"Desktop icon created: {path}")
-            print("  Double-click it to open the dashboard. A minimised window keeps it running;\n"
-                  "  close that window (taskbar) to stop it. Remove the icon with: vjh shortcut --remove")
+            if sys.platform.startswith("linux"):
+                print("  Open it from the applications menu (or the Desktop). A terminal window keeps it running;\n"
+                      "  close that window to stop it. Remove the icon with: vjh shortcut --remove")
+            else:
+                print("  Double-click it to open the dashboard. A minimised window keeps it running;\n"
+                      "  close that window (taskbar) to stop it. Remove the icon with: vjh shortcut --remove")
     except RuntimeError as exc:
         _fail(str(exc))
         return 1

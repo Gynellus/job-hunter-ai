@@ -57,8 +57,11 @@ def make_icon(target: Path) -> Path | None:
     d.rounded_rectangle((8, 8, size - 8, size - 8), radius=56, fill=(46, 125, 50, 255))
     try:
         font = ImageFont.truetype("segoeuib.ttf", 118)
-    except OSError:
-        font = ImageFont.load_default()
+    except OSError:  # no Segoe UI (Linux): a scalable default instead of the tiny 10 px one
+        try:
+            font = ImageFont.load_default(size=118)
+        except TypeError:  # Pillow < 10.1
+            font = ImageFont.load_default()
     d.text((size / 2, size / 2), "JH", fill="white", font=font, anchor="mm")
     target.parent.mkdir(parents=True, exist_ok=True)
     img.save(target, sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
@@ -74,6 +77,9 @@ def _powershell(script: str, env: dict[str, str]) -> str:
 
 
 def install(root: Path, icon_dir: Path, title: str) -> str:
+    if sys.platform.startswith("linux"):  # .desktop launcher instead of a .lnk
+        from vjh.linux import desktop
+        return desktop.install(root, icon_dir, title)
     if sys.platform != "win32":
         raise RuntimeError("desktop shortcuts are only supported on Windows")
     icon = make_icon(icon_dir / "vjh.ico")
@@ -82,6 +88,9 @@ def install(root: Path, icon_dir: Path, title: str) -> str:
 
 
 def remove(title: str) -> str:
+    if sys.platform.startswith("linux"):
+        from vjh.linux import desktop
+        return desktop.remove(title)
     if sys.platform != "win32":
         raise RuntimeError("desktop shortcuts are only supported on Windows")
     return _powershell(_REMOVE, {"VJH_LNK_NAME": link_name(title)})
