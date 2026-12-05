@@ -1,0 +1,105 @@
+name: linux-gui-check
+
+# A real Ubuntu desktop (XFCE on a virtual screen) with a real systemd user manager:
+# runs setup.sh, the wizard, the menu/Desktop icon, the systemd timer and LibreOffice PDFs,
+# and keeps screenshots and logs as an artifact.
+on:
+  workflow_dispatch:
+  push:
+    branches: [linux-support]
+
+permissions:
+  contents: read
+
+jobs:
+  gui:
+    runs-on: ubuntu-24.04
+    env:
+      OUT: ${{ github.workspace }}/gui-out
+      DISPLAY: ":99"
+      BROWSER: "true"          # Streamlit's "open the browser" does nothing; Playwright looks instead
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Desktop, LibreOffice, Carlito, screenshot tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb xfce4 xfce4-terminal dbus-x11 xdg-user-dirs xdg-utils \
+            libreoffice-writer fonts-crosextra-carlito poppler-utils imagemagick
+          mkdir -p "$OUT"
+
+      - name: Start the desktop and the systemd user manager
+        run: |
+          xdg-user-dirs-update                         # creates ~/Desktop like a real first login
+          Xvfb :99 -screen 0 1366x900x24 &
+          sleep 3
+          (dbus-launch startxfce4 > "$OUT/xfce.log" 2>&1 &)
+          sudo loginctl enable-linger "$USER"
+          for i in $(seq 30); do [ -S "/run/user/$(id -u)/bus" ] && break; sleep 1; done
+          echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
+          echo "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus" >> "$GITHUB_ENV"
+          sleep 10
+
+      - name: setup.sh, then the wizard (no profile yet)
+        run: |
+          python3 --version
+          (bash setup.sh < /dev/null > "$OUT/setup.log" 2>&1 &)
+          for i in $(seq 240); do curl -fs http://127.0.0.1:8501 > /dev/null && break; sleep 2; done
+          cat "$OUT/setup.log"
+          ls -la ~/Desktop ~/.local/share/applications | tee "$OUT/icons.txt"
+          cat ~/Desktop/*.desktop | tee -a "$OUT/icons.txt"
+          .venv/bin/pip install -q playwright
+          .venv/bin/playwright install --with-deps chromium > /dev/null
+          .venv/bin/python .github/linux-gui/screens.py "$OUT" wizard
+          pkill -f "streamlit run" || true
+          sleep 3
+
+      - name: Example profile, no internet sources (the check must not scrape real sites)
+        run: |
+          mkdir -p personal
+          cp examples/master_profile.example.yaml personal/master_profile.yaml
+          cp examples/home_location.example.yaml personal/home_location.yaml
+          printf 'sources: []\n' > config/sources.yaml
+          sed -i 's/allow_jobspy: true/allow_jobspy: false/' config/settings.yaml
+          .venv/bin/vjh init | tee "$OUT/init.txt"
+          ls -la ~/.local/share/job-hunter | tee -a "$OUT/init.txt"
+
+      - name: Desktop icon opens the dashboard in a terminal
+        run: |
+          gio launch ~/Desktop/job-hunter-ai.desktop &
+          for i in $(seq 120); do curl -fs http://127.0.0.1:8501 > /dev/null && break; sleep 2; done
+          sleep 8
+          import -window root "$OUT/desktop-after-icon.png"
+
+      - name: systemd timer (install, status, run now)
+        run: |
+          {
+            .venv/bin/vjh schedule install --time 07:30
+            .venv/bin/vjh schedule status
+            systemctl --user list-timers --all --no-pager
+            cat ~/.config/systemd/user/job-hunter-daily.service ~/.config/systemd/user/job-hunter-daily.timer
+            .venv/bin/vjh schedule run-now
+            sleep 5
+            for i in $(seq 60); do [ "$(systemctl --user is-active job-hunter-daily.service)" = activating ] || break; sleep 3; done
+            .venv/bin/vjh schedule status
+            journalctl --user -u job-hunter-daily.service --no-pager | tail -40
+            ls data/logs
+          } 2>&1 | tee "$OUT/timer.txt"
+
+      - name: Dashboard screenshots
+        run: .venv/bin/python .github/linux-gui/screens.py "$OUT" dashboard
+
+      - name: CV and cover letter with LibreOffice
+        run: |
+          .venv/bin/python .github/linux-gui/documents.py "$OUT/documents"
+          for f in "$OUT"/documents/*.pdf; do pdftoppm -png -r 70 -f 1 -l 1 "$f" "${f%.pdf}"; done
+
+      - name: Desktop screenshot at the end
+        if: always()
+        run: import -window root "$OUT/desktop-end.png" || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-gui-check
+          path: gui-out
