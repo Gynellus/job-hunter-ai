@@ -317,6 +317,16 @@ def test_real_desktop_file_validates(tmp_path):
     assert proc.returncode == 0, proc.stdout + proc.stderr
 
 
+def test_streamlit_welcome_question_is_skipped_once(tmp_path):
+    from vjh.linux.dashboard import skip_streamlit_welcome
+    skip_streamlit_welcome(tmp_path)
+    creds = tmp_path / ".streamlit" / "credentials.toml"
+    assert creds.read_text(encoding="utf-8") == '[general]\nemail = ""\n'
+    creds.write_text('[general]\nemail = "me@example.com"\n', encoding="utf-8")
+    skip_streamlit_welcome(tmp_path)                          # never overwrites the user's own answer
+    assert "me@example.com" in creds.read_text(encoding="utf-8")
+
+
 def test_start_detached_and_open_path(tmp_path):
     calls = []
     popen = lambda args, **kw: calls.append((args, kw))  # noqa: E731

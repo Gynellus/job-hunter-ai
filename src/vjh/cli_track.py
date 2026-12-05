@@ -106,6 +106,9 @@ def cmd_dashboard(cfg: AppConfig, port: int) -> int:
     cmd = [sys.executable, "-m", "streamlit", "run", str(app), "--server.address", "127.0.0.1",
            "--server.port", str(port), "--browser.gatherUsageStats", "false", "--server.headless", "false",
            "--client.toolbarMode", "minimal"]      # hides Streamlit's 'Deploy' (publish online) button
+    if sys.platform.startswith("linux"):
+        from .linux.dashboard import skip_streamlit_welcome
+        skip_streamlit_welcome(Path.home())
     print(f"  Dashboard: http://127.0.0.1:{port}  (only on this computer). Stop it with Ctrl+C.")
     try:
         return subprocess.call(cmd, env=env, cwd=str(cfg.root))
