@@ -229,6 +229,11 @@ def test_status_parsing():
     running = _show_runner("LoadState=loaded\nActiveState=active\nLastTriggerUSec=Sat 2026-12-05 07:30:00 CET\n",
                            "ActiveState=activating\n")
     assert lsched.status("x", runner=running)["status"] == "running"
+    manual = _show_runner("LoadState=loaded\nActiveState=active\nLastTriggerUSec=n/a\n",
+                          "ActiveState=failed\nResult=exit-code\nExecMainStatus=1\n"
+                          "ExecMainStartTimestamp=Sat 2026-12-05 19:59:42 UTC\n")
+    st = lsched.status("x", runner=manual)                   # started with Run now, not by the timer
+    assert st["last_run"] == "Sat 2026-12-05 19:59:42 UTC" and st["last_result"] == "1"
     timeout = _show_runner("LoadState=loaded\nActiveState=active\nLastTriggerUSec=Sat 2026-12-05 07:30:00 CET\n",
                            "ActiveState=failed\nResult=timeout\nExecMainStatus=15\n")
     assert lsched.status("x", runner=timeout)["last_result"] == "timeout"

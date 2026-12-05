@@ -1,6 +1,7 @@
 """Linux GUI check: screenshots of the dashboard with Playwright.
 usage: screens.py <out dir> wizard|dashboard"""
 
+import re
 import sys
 from pathlib import Path
 
@@ -24,7 +25,8 @@ def shot(page, name):
 
 def click(page, text, where="body"):
     try:
-        page.locator(where).get_by_text(text, exact=True).first.click(timeout=8000)
+        # sidebar labels start with an icon, so match the end of the text
+        page.locator(where).get_by_text(re.compile(rf"(^|\s){re.escape(text)}$")).first.click(timeout=8000)
         return True
     except Exception as exc:  # noqa: BLE001 - a missing button must not stop the other screenshots
         print(f"could not click {text!r}: {exc}")

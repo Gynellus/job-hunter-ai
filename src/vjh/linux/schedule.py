@@ -174,7 +174,8 @@ def status(name: str, runner=subprocess.run) -> dict[str, str] | None:
     try:
         timer = _show(f"{unit}.timer", ["LoadState", "ActiveState", "NextElapseUSecRealtime", "LastTriggerUSec"],
                       runner)
-        service = _show(f"{unit}.service", ["ActiveState", "Result", "ExecMainStatus"], runner)
+        service = _show(f"{unit}.service", ["ActiveState", "Result", "ExecMainStatus", "ExecMainStartTimestamp"],
+                        runner)
     except ScheduleError:
         return None
     # `systemctl show` succeeds even for a unit that does not exist: LoadState tells
@@ -183,9 +184,11 @@ def status(name: str, runner=subprocess.run) -> dict[str, str] | None:
     out = {"status": "running" if service.get("ActiveState") == "activating" else timer.get("ActiveState", "?")}
     if timer.get("NextElapseUSecRealtime"):
         out["next_run"] = timer["NextElapseUSecRealtime"]
-    last = timer.get("LastTriggerUSec", "")
-    if last and last != "n/a":
-        out["last_run"] = last
+    # the service knows its last start, also a manual one (Run now); the timer only its own triggers
+    for last in (service.get("ExecMainStartTimestamp", ""), timer.get("LastTriggerUSec", "")):
+        if last and last != "n/a":
+            out["last_run"] = last
+            break
     if out["status"] == "running":
         out["last_result"] = "running"
     elif not out.get("last_run"):
